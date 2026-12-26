@@ -237,7 +237,7 @@
     <h1 class="sr">x-cpu terminal</h1>
     <noscript>
       <p>The terminal needs JavaScript. Our projects:</p>
-      <p><a href="/neonrelay/">NeonRelay</a>, <a href="/x-cam/">x-Cam</a>, <a href="/loci/">LOCI</a>. Contact: <a href="mailto:info@x-cpu.com">info@x-cpu.com</a></p>
+      <p><a href="/neonrelay/">NeonRelay</a>, <a href="/x-cam/">x-Cam</a>, <a href="/loci/">LOCI</a>. Our YouTube channel: <a href="https://www.youtube.com/@LuxidDream">Luxid Dream</a>. Contact: <a href="mailto:info@x-cpu.com">info@x-cpu.com</a></p>
     </noscript>
     <div id="log" role="log" aria-live="polite"></div>
     <form id="prompt" autocomplete="off" hidden>
@@ -278,8 +278,12 @@
     { id: 'x-cam', name: 'x-Cam', tag: 'v1.1 beta', desc: 'Your Reolink cameras on the TV: four live at once, a recording timeline, and a mini player over Netflix. Local network only.', runs: 'Fire TV, Android TV / Google TV', url: '/x-cam/' },
     { id: 'loci', name: 'LOCI', tag: 'v1.0 experimental', desc: 'A voice assistant that runs entirely on your own computer, with local AI models, local speech and a private second brain.', runs: 'Mac (Apple Silicon), Windows 10 / 11', url: '/loci/' },
   ];
+  // Channels live on other sites that can't load in our window, so they open in a new tab.
+  const CHANNELS = [
+    { id: 'luxid-dream', name: 'Luxid Dream', tag: 'youtube', desc: 'Nine-hour night ambiences for sleep: blizzards, rain and wind, one long dream told a night at a time. Say it "lucid".', runs: 'YouTube, opens in a new tab', url: 'https://www.youtube.com/@LuxidDream', external: true },
+  ];
   const HIDDEN_PROJECTS = [{ id: 'artoverwar', name: 'Art Over War', url: '/artoverwar/' }];
-  const ALIASES = { xcam: 'x-cam', vega: 'loci', 'art-over-war': 'artoverwar' };
+  const ALIASES = { xcam: 'x-cam', vega: 'loci', 'art-over-war': 'artoverwar', luxid: 'luxid-dream', luxiddream: 'luxid-dream', 'luxid-dreams': 'luxid-dream' };
 
   const THEMES = {
     dragon: 'kanagawa dragon, dark ink and sage',
@@ -291,7 +295,7 @@
     'rose-pine': 'dusk',
   };
   const DEFAULT_CHIPS = ['projects', 'about', 'ping', 'theme', 'help'];
-  const SAFE_NEXT = /^(help|projects|about|ping|support|run (neonrelay|x-cam|loci))$/;
+  const SAFE_NEXT = /^(help|projects|about|ping|support|run (neonrelay|x-cam|loci|luxid-dream))$/;
   const DEEP_LINKS = ['projects', 'about', 'ping', 'help'];
 
   const $ = (id) => document.getElementById(id);
@@ -375,7 +379,7 @@
   function findProject(raw) {
     const key = raw.toLowerCase();
     const id = ALIASES[key] || key;
-    return PROJECTS.concat(HIDDEN_PROJECTS).find((p) => p.id === id);
+    return PROJECTS.concat(CHANNELS, HIDDEN_PROJECTS).find((p) => p.id === id);
   }
 
   function openWindow(project) {
@@ -428,8 +432,16 @@
 
   function showProjects() {
     print('Robots in training. Free, closed-source, running on your own hardware.', 'gap accent');
+    listEntries(PROJECTS);
+    print('Channels. What the robots watch at night.', 'gap accent');
+    listEntries(CHANNELS);
+    printParts([el('span', 'dim', 'try: '), cmdButton('run ' + PROJECTS[0].id), el('span', 'dim', '  or select a name above')], 'gap');
+    setChips(PROJECTS.concat(CHANNELS).map((p) => 'run ' + p.id).concat('help'));
+  }
+
+  function listEntries(list) {
     const box = el('div', 'gap');
-    PROJECTS.forEach((p) => {
+    list.forEach((p) => {
       const row = el('div', 'proj');
       const left = el('span');
       left.append(cmdButton('run ' + p.id, p.id));
@@ -437,8 +449,6 @@
       box.append(row);
     });
     add(box);
-    printParts([el('span', 'dim', 'try: '), cmdButton('run ' + PROJECTS[0].id), el('span', 'dim', '  or select a name above')], 'gap');
-    setChips(PROJECTS.map((p) => 'run ' + p.id).concat('help'));
   }
 
   function showAbout() {
@@ -626,6 +636,17 @@
     if (!name) { print('usage: run <name>', 'err'); showProjects(); return; }
     const project = findProject(name);
     if (!project) { print('run: no such project: ' + name, 'err'); showProjects(); return; }
+    if (project.external) {
+      // The link stays on screen in case the browser blocks the new tab.
+      const link = el('a', 'cmd', project.url);
+      link.href = project.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.style.color = 'var(--link)';
+      printParts([el('span', 'ok', '> tuning in: '), link]);
+      window.open(project.url, '_blank', 'noopener');
+      return;
+    }
     print('> mounting ' + project.url + ' ...', 'ok');
     openWindow(project);
   }
@@ -756,6 +777,13 @@
     const args = parts.slice(1);
     const command = Object.prototype.hasOwnProperty.call(COMMANDS, name) ? COMMANDS[name] : null;
 
+    // "run luxid dream" works as well as "run luxid-dream".
+    if (/^(run|open)$/.test(name) && args.length > 1 && findProject(args.join('-'))) {
+      runProject([args.join('-')]);
+      scroll();
+      return;
+    }
+
     if (command && args.length <= command.max) {
       command.run(args);
       scroll();
@@ -783,7 +811,7 @@
     if (m) {
       lead = m[1].toLowerCase() + ' ';
       prefix = m[2].toLowerCase();
-      options = lead.trim() === 'theme' ? Object.keys(THEMES) : PROJECTS.map((p) => p.id);
+      options = lead.trim() === 'theme' ? Object.keys(THEMES) : PROJECTS.concat(CHANNELS).map((p) => p.id);
     } else if (/^\S+$/.test(value)) {
       lead = '';
       prefix = value.toLowerCase();
