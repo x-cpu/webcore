@@ -270,6 +270,9 @@
   const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const aiUrl = (isLocal && params.get('ai')) || AI_ENDPOINT;
 
+  const messageUrl = aiUrl.replace(/\/chat$/, '/message');
+  const session = crypto.randomUUID(); // groups one page load's questions; never stored in the browser
+
   const PROJECTS = [
     { id: 'neonrelay', name: 'NeonRelay', tag: 'v0.3.2', desc: 'An IPTV player built for the remote. Bring your own provider and get live TV, a full guide, catch-up, movies and series.', runs: 'Fire TV, Android TV / Google TV', url: '/neonrelay/' },
     { id: 'x-cam', name: 'x-Cam', tag: 'v1.1 beta', desc: 'Your Reolink cameras on the TV: four live at once, a recording timeline, and a mini player over Netflix. Local network only.', runs: 'Fire TV, Android TV / Google TV', url: '/x-cam/' },
@@ -323,7 +326,7 @@
   function cmdButton(command, text) {
     const b = el('button', 'cmd', text || command);
     b.type = 'button';
-    b.addEventListener('click', () => exec(command));
+    b.addEventListener('click', () => pick(command));
     return b;
   }
 
@@ -344,7 +347,7 @@
     list.forEach((c) => {
       const b = el('button', '', c);
       b.type = 'button';
-      b.addEventListener('click', () => exec(c));
+      b.addEventListener('click', () => pick(c));
       chips.append(b);
     });
   }
@@ -397,7 +400,7 @@
     try { doc = frame.contentWindow; doc.location.pathname; } catch (e) { return; }
     if (/^\/(terminal|projects)\//.test(doc.location.pathname)) {
       closeWindow();
-      exec('projects');
+      pick('projects');
       return;
     }
     doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWindow(); });
@@ -410,7 +413,7 @@
       ['projects', 'list what we build'],
       ['run <name>', 'open a project in this window'],
       ['about', 'what is x-cpu'],
-      ['ping', 'send us a message'],
+      ['ping', 'send us a message, right here'],
       ['support', 'install help and contact'],
       ['theme [name]', 'list or change the color theme'],
       ['crt [on|off]', 'scanlines and glow'],
@@ -473,21 +476,80 @@
   }
 
   function startPing() {
-    print('> channel open to info@x-cpu.com. Replies can take a few days.', 'ok gap');
-    print('Type your message and press enter. Your mail app opens to send it. Type cancel to back out.', 'dim');
+    print('> channel open. Replies can take a few days.', 'ok gap');
+    print('Type your message and press enter. Type cancel to back out.', 'dim');
     print('Never send passwords, provider logins or playlist links.', 'dim');
     setLabel('message>');
+    input.maxLength = 1000;
     pending = (text) => {
-      pending = null;
-      setLabel(PROMPT);
-      if (!text.trim() || text.trim().toLowerCase() === 'cancel') { print('> channel closed.', 'dim'); return; }
-      const href = 'mailto:info@x-cpu.com?subject=' + encodeURIComponent('Hello from the x-cpu terminal') + '&body=' + encodeURIComponent(text);
+      if (!text || text.toLowerCase() === 'cancel') { cancelPing(); return; }
+      askContact(text);
+    };
+  }
+
+  function endPing() {
+    pending = null;
+    setLabel(PROMPT);
+    input.maxLength = 300;
+  }
+
+  function cancelPing() {
+    endPing();
+    print('> channel closed. Nothing sent.', 'dim');
+  }
+
+  function askContact(message) {
+    print('Where can we reply? Type an email address, or press enter to send without one.', 'dim');
+    setLabel('reply to>');
+    input.maxLength = 200;
+    pending = (contact) => {
+      if (contact.toLowerCase() === 'cancel') { cancelPing(); return; }
+      endPing();
+      return sendMessage(message, contact);
+    };
+  }
+
+  async function sendMessage(message, contact) {
+    setBusy(true);
+    const status = print('> transmitting ...', 'dim');
+    let sent = false, limited = false;
+    try {
+      const res = await fetch(messageUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, contact, session }),
+        signal: AbortSignal.timeout(16000),
+      });
+      sent = res.ok;
+      limited = res.status === 429;
+    } catch (e) {}
+    status.remove();
+    if (sent) {
+      print('> message received.' + (contact ? ' We will reply to ' + contact + '.' : ' You left no address, so we cannot reply.'), 'ok');
+    } else {
+      print(limited ? 'Too many messages for now. Send it by email instead.' : 'Transmission failed. Send it by email instead.', 'err');
+      const href = 'mailto:info@x-cpu.com?subject=' + encodeURIComponent('Hello from the x-cpu terminal') + '&body=' + encodeURIComponent(message);
       const link = el('a', 'cmd', 'open in mail app');
       link.href = href;
       link.style.color = 'var(--link)';
-      printParts([el('span', 'ok', '> transmission ready: '), link]);
-      location.href = href;
-    };
+      printParts([el('span', 'dim', '> '), link, el('span', 'dim', '  or write to info@x-cpu.com')]);
+    }
+    setBusy(false);
+  }
+
+  // Questions that read like a message to us get a one-click way to become one.
+  function offerPing(question) {
+    const b = el('button', 'cmd', 'send it as a message');
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      if (busy) return;
+      if (pending) cancelPing();
+      print('message> ' + question, 'dim gap');
+      askContact(question);
+      scroll();
+      focusInput();
+    });
+    printParts([el('span', 'dim', '> meant for a human? '), b]);
   }
 
   function showSupport() {
@@ -499,7 +561,10 @@
 
   function showPrivacy() {
     print('Commands run in your browser and are not sent anywhere.', 'gap');
-    print('Plain-English questions go to an AI model hosted by Cloudflare. We do not store the text. Please leave out personal details.');
+    print('Plain-English questions are answered by us or by an AI model hosted by Cloudflare. We save the question and the answer for up to 90 days to improve this terminal. Please leave out personal details.');
+    print('Messages sent with ping are saved, with your reply address if you give one, so we can read and answer them.');
+    print('Copies of both may reach us by email, through an email delivery service.');
+    print('We do not save your IP address with either. Scrambled daily counters, deleted within two days, enforce the usage limits.');
     print('Your theme and CRT choice stay in this browser.', 'dim');
   }
 
@@ -619,18 +684,19 @@
     setBusy(true);
     if (!aiNoticeShown) {
       aiNoticeShown = true;
-      print('Questions are answered by AI. Leave out personal details.', 'dim');
+      print('Questions are answered by AI and saved to improve this terminal. Leave out personal details.', 'dim');
     }
     const status = print('> querying core ...', 'dim');
-    let failure = null, answer = '';
+    let failure = null, answer = '', wantsHuman = false;
     try {
       const res = await fetch(aiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: question, history: chat.slice(-6) }),
+        body: JSON.stringify({ message: question, history: chat.slice(-6), session }),
         signal: AbortSignal.timeout(16000),
       });
       const data = await res.json();
+      wantsHuman = data.wantsHuman === true;
       if (res.ok && data.reply) answer = data.reply;
       else failure = AI_ERRORS[data.error] || 'AI core fault. Scripted commands still work.';
     } catch (e) {
@@ -640,7 +706,8 @@
 
     if (failure) {
       print(failure, 'err');
-      printParts([el('span', 'dim', '> try: '), cmdButton('help')]);
+      if (wantsHuman) offerPing(question);
+      else printParts([el('span', 'dim', '> try: '), cmdButton('help'), el('span', 'dim', '  or leave a message: '), cmdButton('ping')]);
       setBusy(false);
       return;
     }
@@ -650,11 +717,19 @@
     const body = (cut < 0 ? answer : answer.slice(0, cut)).trim();
     chat.push({ role: 'user', content: question }, { role: 'assistant', content: body });
     await typeOut(body);
-    if (next && SAFE_NEXT.test(next)) {
+    if (wantsHuman) offerPing(question);
+    else if (next && SAFE_NEXT.test(next)) {
       printParts([el('span', 'dim', '> try: '), cmdButton(next)]);
       setChips([next].concat(DEFAULT_CHIPS.filter((c) => c !== next)));
     }
     setBusy(false);
+  }
+
+  // Clicked commands leave the message prompt first, so they are never sent as the message.
+  function pick(command) {
+    if (busy) return;
+    if (pending) cancelPing();
+    return exec(command);
   }
 
   async function exec(raw) {
@@ -664,7 +739,7 @@
 
     if (pending) {
       print(label.textContent + ' ' + text, 'dim gap');
-      pending(text);
+      await pending(text);
       scroll();
       return;
     }
@@ -740,7 +815,7 @@
       e.preventDefault();
       log.textContent = '';
     } else if (e.ctrlKey && e.key.toLowerCase() === 'c' && !input.selectionEnd) {
-      if (pending) { pending(''); }
+      if (pending) { input.value = ''; cancelPing(); }
     }
   });
 
