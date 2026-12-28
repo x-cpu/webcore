@@ -23,7 +23,8 @@ const DOOR=[1.27,.15],MARKS={e1:[['e2',.1,-1.5,'Step forward'],['g1',...DOOR,'Th
   p1:[['p2',8.0,-3.9,'Walk further in'],['e1',4.7,-7.25,'Entrance'],['s2',7.6,-9.4,'Still Life & Color']],p2:[['e1',4.7,-7.25,'Entrance'],['p1',8.3,-7.4,'Step back']]};
 let fmt,W,H,F={x:0,y:0,w:1,h:1},stand='e1',art=null,busy=false,run=0,view={yaw:0,pitch:0,tan:.6,shift:0},items=[],last=null;
 const src=n=>`media/${fmt}/${n}.jpg`,wait=ms=>new Promise(r=>setTimeout(r,ms)),ease=t=>t*t*(3-2*t);
-const load=u=>{const i=new Image;i.src=u;return i.decode().catch(()=>{})};
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+const load=async u=>{for(let k=0;k<3;k++){const i=new Image;i.src=u;try{await i.decode();return}catch(e){await nap(400*(k+1))}}}; // a failed download is tried again
 const toView=v=>({yaw:v[2]*RAD,pitch:0,tan:18/v[3],shift:v[4]});
 const home=s=>{const w=world[fmt];return w.pose[s]?toView(w.pose[s]):s=='e1'?toView(w.view.entrance):s=='e2'?toView(w.cutview):s=='g1'?toView(w.view.garden):{yaw:(fmt=='wide'?46:56)*RAD,pitch:0,tan:fmt=='wide'?.68:.42,shift:-.03}};
 const spotAt=s=>{const S=world[fmt].stand;return s=='e1'?S['e1-'+fmt]:S[s]};
@@ -51,7 +52,7 @@ window.PANO={};
 async function pano(s){ // panoramas arrive as script files so the page also works opened straight from disk
   const n=pname(s);if(!gl)return null;if(tex[n])return tex[n];
   return tex[n]=(async()=>{
-    if(!PANO[n])await new Promise((r,j)=>{const e=document.createElement('script');e.src=`media/pano/${n}.js`;e.onload=r;e.onerror=j;document.head.append(e)});
+    for(let k=0;!PANO[n];k++){try{await new Promise((r,j)=>{const e=document.createElement('script');e.src=`media/pano/${n}.js`;e.onload=r;e.onerror=j;document.head.append(e)})}catch(e){if(k>1)throw e;await nap(500*(k+1))}}
     const im=new Image;im.src=PANO[n];await im.decode();delete PANO[n];
     const max=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),im.width,fmt=='tall'?6144:8192);let px=im;if(max<im.width){px=document.createElement('canvas');px.width=max;px.height=max/2;px.getContext('2d').drawImage(im,0,0,max,max/2)}
     const t=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,px);
@@ -118,7 +119,7 @@ function cue(n){const V=$('vid');if(!still.matches&&!V.src.endsWith(`${fmt}/${n}
 async function see(i){if(busy)return;const from=art;busy=true;hint();if(!from)last={...view};state();const k=run,f=$('front');await load(src('close-'+i));if(k!=run)return;
   if(!from&&i==10&&stand=='e1'&&!still.matches){await turn(home('e1'),600);if(await film('zoom',0)){f.src=src('close-10');await f.decode().catch(()=>{});f.style.transition='none';f.className='on';f.offsetWidth;f.style.transition='';art=i;busy=false;$('vid').className='';state();$('il').focus({preventScroll:true});return}}
   if(!from){const q=world[fmt].art[i],s=spotAt(stand),c=[0,1,2].map(j=>q.reduce((a,p)=>a+p[j],0)/4),dx=c[0]-s[0],dy=c[1]-s[1];turn({yaw:Math.atan2(dx,dy),pitch:Math.atan2(c[2]-EYE,Math.hypot(dx,dy)),tan:Math.max(limits()[0],view.tan*.55),shift:0},800);await wait(still.matches?0:450);f.src=src('close-'+i);await f.decode().catch(()=>{});f.className='on'}
-  else{f.className='';await wait(still.matches?0:500);if(k!=run)return;f.src=src('close-'+i);await f.decode().catch(()=>{});f.className='on'}
+  else{f.className='';await wait(still.matches?0:500);if(k!=run)return;await load(src('close-'+i));if(k!=run)return;f.src=src('close-'+i);await f.decode().catch(()=>{});f.className='on'}
   await wait(still.matches?0:700);if(k!=run)return;art=i;busy=false;state();$('il').focus({preventScroll:true})}
 async function out(){if(busy||!art)return;busy=true;const z=art==10&&stand=='e1',f=$('front'),k=run;$('info').hidden=true;
   if(z&&!still.matches){view=home('e1');draw();const p=film('zoom-back',0);await wait(60);f.style.transition='none';const ok=await Promise.race([p,wait(150)]);f.className='';f.offsetWidth;f.style.transition='';if(ok!==false)await p}
