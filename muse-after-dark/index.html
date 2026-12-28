@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>The Muse After Dark | Urbane Muse</title>
+<meta name="description" content="Walk through a private night viewing of paintings by Chris Smith. Choose any painting to see it up close.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f1ebe4;--dim:#b9afa5;--copper:#d58a5c;--bg:#070605}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 Jost,"Gill Sans","Century Gothic",sans-serif;overflow:hidden}
+button,a{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--copper);outline-offset:4px}
+#stage{position:fixed;inset:0;overflow:hidden}
+.frame{pointer-events:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}#stage.drag{cursor:grabbing}.at-art #stage{cursor:default}
+.frame img,.frame video{position:absolute;inset:0;width:100%;height:100%;display:block}
+#front{opacity:0;transition:opacity .7s ease}#front.on{opacity:1}
+.frame video{visibility:hidden}.frame video.on{visibility:visible}
+.spot{position:absolute;background:none;border:0;padding:0;cursor:pointer}
+.spot span{position:absolute;left:50%;top:calc(100% + 14px);transform:translateX(-50%);white-space:nowrap;background:rgba(7,6,5,.82);padding:4px 12px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+.spot:hover span,.spot:focus-visible span{opacity:1}
+.spot i{position:absolute;right:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--copper);box-shadow:0 0 0 5px rgba(213,138,92,.25)}
+.spot{left:0;top:0;will-change:transform}
+.floor{width:84px;height:44px;margin:-22px 0 0 -42px}.floor::before{content:'';position:absolute;inset:8px 6px;border-radius:50%;border:2px solid var(--copper);background:rgba(213,138,92,.16)}
+.floor:hover::before{background:rgba(213,138,92,.45)}.floor span{opacity:1;top:100%}
+#hint{position:fixed;z-index:3;left:50%;top:86px;transform:translateX(-50%);margin:0;padding:7px 16px;background:rgba(7,6,5,.72);font-size:15px;text-align:center;width:max-content;max-width:calc(100vw - 40px);pointer-events:none;transition:opacity .6s}#hint.off{opacity:0}
+header,footer{position:fixed;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:16px;padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right));z-index:3;pointer-events:none}
+header>*,footer>*{pointer-events:auto}
+.frame.fit{top:0;transform:translateX(-50%);-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+header{z-index:5;top:0;padding-top:max(18px,env(safe-area-inset-top))}
+footer{bottom:0;padding-block:40px max(22px,env(safe-area-inset-bottom));align-items:flex-end;background:linear-gradient(transparent,rgba(7,6,5,.8))}
+.brand{font-weight:500;font-size:19px;text-decoration:none;line-height:1.2}.brand small{display:block;font-weight:400;font-size:14px;color:var(--dim)}
+h1{font-size:clamp(28px,3.4vw,44px);line-height:1.05;font-weight:400;margin:0 0 4px}
+footer p{margin:0;color:var(--dim);max-width:34ch}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border:1px solid rgba(241,235,228,.45);background:rgba(7,6,5,.55);cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.main{background:var(--copper);border-color:var(--copper);color:#1a0d06;font-weight:500}.main:hover{background:#e6a177;border-color:#e6a177}
+#info{position:fixed;z-index:4;right:max(6vw,24px);top:50%;transform:translateY(-50%);width:min(34vw,400px)}
+.wide #info::before{content:'';position:fixed;z-index:-1;top:-100vh;bottom:-100vh;left:-14vw;right:-50vw;background:linear-gradient(90deg,transparent,rgba(7,6,5,.93) 13vw)}
+#info h2{font-size:clamp(30px,3.6vw,50px);line-height:1.05;font-weight:400;margin:0 0 14px;text-wrap:balance}
+#info p{margin:0 0 4px;color:var(--dim)}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.tall #info{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;padding:56px 20px max(20px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(7,6,5,.92) 34%)}
+.tall #info h2{font-size:30px;margin-bottom:6px}.tall .acts{margin-top:14px;gap:10px}.tall .acts .btn{padding:0 14px}
+.tall footer{flex-direction:column;align-items:flex-start}
+[hidden]{display:none!important}
+dialog{width:min(920px,100vw);max-width:none;height:100%;max-height:none;margin:0 0 0 auto;border:0;background:#12100e;color:var(--ink);padding:max(22px,env(safe-area-inset-top)) 24px 40px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dh{display:flex;justify-content:space-between;align-items:center}dialog h2{font-weight:400;font-size:32px;margin:0}dialog h3{font-weight:500;font-size:20px;margin:28px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:24px 18px;align-items:end}
+.grid a{text-decoration:none;display:block}.grid img{width:100%;height:190px;object-fit:contain;object-position:left bottom;display:block;margin-bottom:8px}.grid a:hover b{color:var(--copper)}
+nav{display:flex;gap:10px}.tall header .btn{padding:0 14px}#rl{margin-top:26px}.room{background:none;border:0;padding:0;text-align:left;cursor:pointer}.room:hover b{color:var(--copper)}
+.grid b{font-weight:500;display:block;line-height:1.25}.grid small{color:var(--dim);font-size:14px}
+body.busy .spot,body.busy footer .btn{pointer-events:none}
+body.busy .spot,body.busy footer{opacity:0}.spot,footer{transition:opacity .3s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<div id="stage"><div class="frame"><img id="back" alt=""></div><canvas id="view"></canvas><div class="frame"><video id="vid" muted playsinline preload="auto"></video><img id="front" alt=""></div><div id="spots"></div></div>
+<p id="hint">Drag to look around. Scroll to zoom. Click a ring on the floor to walk.</p>
+<header><a class="brand" href="https://urbanemuse.com/">Urbane Muse<small>Preview for review</small></a><nav><button class="btn" id="openr">Rooms</button><button class="btn" id="open">All works</button></nav></header>
+<footer id="room"><div><h1 id="rt"></h1><p id="rp"></p></div><button class="btn main" id="go"></button></footer>
+<section id="info" aria-live="polite" hidden><h2 id="it"></h2><p>Chris Smith</p><p id="im"></p><p id="is"></p>
+<div class="acts"><a class="btn main" id="il">View artwork</a><button class="btn" id="next">Next</button><button class="btn" id="back2">Back to room</button></div></section>
+<dialog id="rooms" aria-labelledby="rh"><div class="dh"><h2 id="rh">Rooms</h2><button class="btn" id="closer">Close</button></div><div class="grid" id="rl"></div></dialog>
+<dialog id="list" aria-labelledby="lh"><div class="dh"><h2 id="lh">All works</h2><button class="btn" id="close">Close</button></div><div id="lb"></div></dialog>
+<script src="data.js"></script>
+<script src="gallery.js"></script>
+</body></html>
