@@ -68,10 +68,16 @@ function project(p){const s=spotAt(stand),X=p[0]-s[0],Y=p[1]-s[1],Z=p[2]-EYE,c=M
   if(z<.08)return null;return[F.x+F.w*(.5+x/z/(2*view.tan)),F.y+F.h*.5-(y/z/(2*view.tan)-view.shift)*F.w]}
 
 // ---------- layout and hotspots ----------
+// On phones taller than 9:16 the picture stops short of the screen's bottom edge. While a walk plays, the live view and the film both grow to fill the screen.
+let base=null,K=0,grow=0;
+function fill(k){K=base.fit?k:0;const z=base.fit?1+(H/base.h-1)*K:1;F={w:base.w*z,h:base.h*z,x:(W-base.w*z)/2,y:base.y};
+  for(const e of document.querySelectorAll('.frame')){const m=K?`linear-gradient(#000 ${80+20*K}%,transparent ${100+K}%)`:'';e.style.transform=K?`translateX(-50%) scale(${z})`:'';e.style.transformOrigin='top center';e.style.maskImage=e.style.webkitMaskImage=m}}
+function cover(k,ms){const g=++grow,a=K;if(!base.fit||a==k)return Promise.resolve();if(still.matches)ms=0;
+  return new Promise(r=>{const t0=performance.now();(function f(n){if(g!=grow)return r();const t=ms?Math.min(1,Math.max(0,(n-t0)/ms)):1;fill(a+(k-a)*ease(t));draw();t<1?requestAnimationFrame(f):r()})(t0)})}
 function size(){
   W=innerWidth;H=innerHeight;const f=W/H<.85?'tall':'wide',r=f=='tall'?9/16:16/9,fit=f=='tall'&&W/H<r,w=fit?W:Math.max(W,H*r);
-  F={w,h:w/r,x:(W-w)/2,y:fit?0:(H-w/r)/2};
-  for(const e of document.querySelectorAll('.frame')){e.style.width=w+'px';e.style.height=w/r+'px';e.classList.toggle('fit',fit)}
+  base={w,h:w/r,x:(W-w)/2,y:fit?0:(H-w/r)/2,fit};for(const e of document.querySelectorAll('.frame')){e.style.width=w+'px';e.style.height=w/r+'px';e.classList.toggle('fit',fit)}
+  fill(K);$('dim').className=art?'on':'';
   const d=Math.min(devicePixelRatio||1,2);cv.width=W*d;cv.height=H*d;
   if(f!=fmt){const first=!fmt;fmt=f;run++;busy=false;$('vid').className='';$('vid').pause();$('front').className='';if(!first&&art)$('front').src=src('close-'+art);if(!first&&art)$('front').className='on';arrive(stand,home(stand),true)}
   document.body.className=fmt+(art?' at-art':'')+(busy?' busy':'');redraw()}
@@ -108,23 +114,23 @@ async function step(to,v){const t=await pano(to);if(!t){return arrive(to,v)}cons
 const FILMS={g1:['walk','e1'],m1:['to-music','g3'],f1:['to-faces','m2'],h1:['to-horizons','f2'],d1:['to-drawing','h2'],s1:['to-still','d2'],p1:['to-private','s2']};
 const filmFor=(to,at)=>to=='e1'?(at[0]=='p'?['to-entrance','p2']:at[0]=='g'?['back','g1']:null):FILMS[to]&&FILMS[to][1][0]==at[0]?FILMS[to]:null;
 async function goTo(to){if(busy||to==stand)return;busy=true;state();hint();const k=run,cut=world[fmt].cut/FPS,f=filmFor(to,stand);let ok=true;
-  if(to=='e2'){await turn(home('e1'),600);ok=await film('walk',0,cut);if(k!=run)return;if(!ok&&gl)await step('e2',home('e2'));await arrive('e2',home('e2'))}
-  else if(f){const from=stand=='e2'?'e2':f[1];if(stand!=from)await step(from,home(from));else await turn(home(from),700);if(k!=run)return;pano(to);ok=await film(f[0],from=='e2'?cut:0);if(k!=run)return;if(!ok&&gl)await step(to,home(to));await arrive(to,home(to))}
+  if(to=='e2'){await Promise.all([turn(home('e1'),600),cover(1,600)]);ok=await film('walk',0,cut);if(k!=run)return;if(!ok&&gl)await step('e2',home('e2'));await arrive('e2',home('e2'))}
+  else if(f){const from=stand=='e2'?'e2':f[1];if(stand!=from)await step(from,home(from));else await Promise.all([turn(home(from),700),cover(1,600)]);await cover(1,300);if(k!=run)return;pano(to);ok=await film(f[0],from=='e2'?cut:0);if(k!=run)return;if(!ok&&gl)await step(to,home(to));await arrive(to,home(to))}
   else await step(to,to=='g2'&&stand=='g1'||roomOf(to)!=roomOf(stand)||to=='g3'||to[1]=='2'&&to!='g2'||to[1]=='1'?home(to):null);
-  $('vid').className='';if(k!=run)return;busy=false;state();cueNext()}
+  $('vid').className='';if(k!=run)return;cover(0,900);busy=false;state();cueNext()}
 async function jump(room){const to=ROOMS[room].first;$('rooms').close();if(busy)return;busy=true;state();hint();const k=run,ms=still.matches?0:450;
-  if(art){$('front').className='';art=null}cv.style.transition=`opacity ${ms}ms`;cv.style.opacity=0;$('back').style.opacity=0;await wait(ms);await arrive(to,home(to));cv.style.opacity=1;$('back').style.opacity=1;await wait(ms);if(k!=run)return;busy=false;state();cueNext()}
+  if(art){$('front').className='';$('dim').className='';art=null}cv.style.transition=`opacity ${ms}ms`;cv.style.opacity=0;$('back').style.opacity=0;await wait(ms);await arrive(to,home(to));cv.style.opacity=1;$('back').style.opacity=1;await wait(ms);if(k!=run)return;busy=false;state();cueNext()}
 const cueNext=()=>{const r=nextRoom(roomOf(stand));cue(r=='garden'?'walk':'to-'+r)};
 function cue(n){const V=$('vid');if(!still.matches&&!V.src.endsWith(`${fmt}/${n}.mp4`)){V.src=`media/${fmt}/${n}.mp4`;V.load()}}
 async function see(i){if(busy)return;const from=art;busy=true;hint();if(!from)last={...view};state();const k=run,f=$('front');await load(src('close-'+i));if(k!=run)return;
-  if(!from&&i==10&&stand=='e1'&&!still.matches){await turn(home('e1'),600);if(await film('zoom',0)){f.src=src('close-10');await f.decode().catch(()=>{});f.style.transition='none';f.className='on';f.offsetWidth;f.style.transition='';art=i;busy=false;$('vid').className='';state();$('il').focus({preventScroll:true});return}}
-  if(!from){const q=world[fmt].art[i],s=spotAt(stand),c=[0,1,2].map(j=>q.reduce((a,p)=>a+p[j],0)/4),dx=c[0]-s[0],dy=c[1]-s[1];turn({yaw:Math.atan2(dx,dy),pitch:Math.atan2(c[2]-EYE,Math.hypot(dx,dy)),tan:Math.max(limits()[0],view.tan*.55),shift:0},800);await wait(still.matches?0:450);f.src=src('close-'+i);await f.decode().catch(()=>{});f.className='on'}
-  else{f.className='';await wait(still.matches?0:500);if(k!=run)return;await load(src('close-'+i));if(k!=run)return;f.src=src('close-'+i);await f.decode().catch(()=>{});f.className='on'}
+  if(!from&&i==10&&stand=='e1'&&!still.matches){await Promise.all([turn(home('e1'),600),cover(1,600)]);if(await film('zoom',0)){$('dim').className='on now';f.src=src('close-10');await f.decode().catch(()=>{});f.style.transition='none';f.className='on';f.offsetWidth;f.style.transition='';$('vid').className='';await cover(0,500);if(k!=run)return;art=i;busy=false;state();$('il').focus({preventScroll:true});return}cover(0,400)}
+  if(!from){const q=world[fmt].art[i],s=spotAt(stand),c=[0,1,2].map(j=>q.reduce((a,p)=>a+p[j],0)/4),dx=c[0]-s[0],dy=c[1]-s[1];turn({yaw:Math.atan2(dx,dy),pitch:Math.atan2(c[2]-EYE,Math.hypot(dx,dy)),tan:Math.max(limits()[0],view.tan*.55),shift:0},800);await wait(still.matches?0:450);f.src=src('close-'+i);await f.decode().catch(()=>{});f.className='on';$('dim').className='on'}
+  else{f.className='';await wait(still.matches?0:500);if(k!=run)return;await load(src('close-'+i));if(k!=run)return;f.src=src('close-'+i);await f.decode().catch(()=>{});f.className='on';$('dim').className='on'}
   await wait(still.matches?0:700);if(k!=run)return;art=i;busy=false;state();$('il').focus({preventScroll:true})}
 async function out(){if(busy||!art)return;busy=true;const z=art==10&&stand=='e1',f=$('front'),k=run;$('info').hidden=true;
-  if(z&&!still.matches){view=home('e1');draw();const p=film('zoom-back',0);await wait(60);f.style.transition='none';const ok=await Promise.race([p,wait(150)]);f.className='';f.offsetWidth;f.style.transition='';if(ok!==false)await p}
-  else{if(!sees(stand).includes(art)){const h=ROOMS[ORDER.find(q=>ROOMS[q].ids.includes(art))].first;art=null;await arrive(h,home(h))}else{view={...last};draw()}f.className='';await wait(still.matches?0:700)}
-  if(k!=run)return;art=null;busy=false;$('vid').className='';state();draw();cueNext()}
+  if(z&&!still.matches){view=home('e1');draw();await cover(1,400);$('dim').className='';const p=film('zoom-back',0);await wait(60);f.style.transition='none';const ok=await Promise.race([p,wait(150)]);f.className='';f.offsetWidth;f.style.transition='';if(ok!==false)await p}
+  else{$('dim').className='';if(!sees(stand).includes(art)){const h=ROOMS[ORDER.find(q=>ROOMS[q].ids.includes(art))].first;art=null;await arrive(h,home(h))}else{view={...last};draw()}f.className='';await wait(still.matches?0:700)}
+  if(k!=run)return;art=null;busy=false;$('vid').className='';state();draw();cover(0,700);cueNext()}
 
 // ---------- mouse, touch, keys ----------
 let vel=[0,0],moved=false,pts=new Map,pinch=0,hinted=false;const stage=$('stage');
