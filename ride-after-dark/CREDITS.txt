@@ -1,0 +1,8 @@
+Ride After Dark - third-party material
+
+Surface textures and skies: Poly Haven (polyhaven.com), CC0.
+Mountain shapes: Terrain Tiles on AWS (Mapzen / Tilezen) elevation data. Sources include USGS 3DEP and SRTM, EU-DEM (produced using Copernicus data and information funded by the European Union), ArcticDEM (Polar Geospatial Center, NSF awards 1043681, 1559691, 1542736) and others: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Font: Archivo, SIL Open Font License 1.1 (assets/font/OFL.txt).
+Code: three.js, MIT License.
+
+Moon surface: NASA Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter imagery), public domain. https://svs.gsfc.nasa.gov/4720
