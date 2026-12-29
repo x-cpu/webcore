@@ -6,3 +6,5 @@ Font: Archivo, SIL Open Font License 1.1 (assets/font/OFL.txt).
 Code: three.js, MIT License.
 
 Moon surface: NASA Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter imagery), public domain. https://svs.gsfc.nasa.gov/4720
+
+Riders' bodies and skin detail: MakeHuman / MPFB2 community assets, CC0. https://static.makehumancommunity.org/mpfb.html
